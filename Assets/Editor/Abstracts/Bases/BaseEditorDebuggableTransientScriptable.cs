@@ -1,5 +1,4 @@
 #if UNITY_EDITOR
-using UnityEditor;
 using UnityEngine;
 
 namespace Thisaislan.Scriptables.Editor.Abstracts.Bases
@@ -7,6 +6,9 @@ namespace Thisaislan.Scriptables.Editor.Abstracts.Bases
     /// <summary>
     /// Base class for ScriptableObjects with editor-specific debugging capabilities with transient.
     /// </summary>
+    /// <remarks>
+    /// Runtime data is reset around Play Mode by <see cref="Utilities.RuntimeDataResetter"/>.
+    /// </remarks>
     public abstract class BaseEditorDebuggableTransientScriptable : BaseEditorDebuggableScriptable
     {
         /// <summary>
@@ -20,8 +22,7 @@ namespace Thisaislan.Scriptables.Editor.Abstracts.Bases
         }
 
         /// <summary>
-        /// Called when the ScriptableObject is enabled. Resets runtime data when not in play mode
-        /// and subscribes to play mode state changes.
+        /// Called when the ScriptableObject is enabled. Resets runtime data when not in play mode.
         /// </summary>
         protected virtual void OnEnable()
         {
@@ -29,22 +30,16 @@ namespace Thisaislan.Scriptables.Editor.Abstracts.Bases
             {
                 ResetRuntimeDataEditorOnly();
             }
-
-            EditorApplication.playModeStateChanged += OnPlayModeStateChanged;
         }
 
         /// <summary>
-        /// Called when the ScriptableObject is disabled. Cleans runtime data and unsubscribes
-        /// from play mode state changes.
+        /// Called when the ScriptableObject is disabled.
         /// </summary>
+        /// <remarks>
+        /// Kept so subclasses that override it can keep calling the base implementation.
+        /// </remarks>
         protected virtual void OnDisable()
         {
-            if (!Application.isPlaying)
-            {
-                CleanRuntimeDataAfterRun();
-            }
-
-            EditorApplication.playModeStateChanged -= OnPlayModeStateChanged;
         }
 
         /// <summary>
@@ -68,34 +63,6 @@ namespace Thisaislan.Scriptables.Editor.Abstracts.Bases
         /// </summary>
         /// <returns>The current runtime data object</returns>
         internal abstract object GetRuntimeDataEditorOnly();
-
-        /// <summary>
-        /// Called when play mode state changes. Cleans runtime data when exiting play mode.
-        /// </summary>
-        /// <param name="state">The new play mode state</param>
-        private void OnPlayModeStateChanged(PlayModeStateChange state)
-        {
-            if (state == PlayModeStateChange.ExitingPlayMode)
-            {
-                CleanRuntimeDataAfterRun();
-            }
-        }
-
-        /// <summary>
-        /// Cleans runtime data after play mode ends and marks the object as dirty.
-        /// </summary>
-        private void CleanRuntimeDataAfterRun()
-        {
-            try
-            {
-                ResetRuntimeDataEditorOnly();
-                EditorUtility.SetDirty(this);
-            }
-            catch (System.Exception e)
-            {
-                Debug.LogWarning($"BaseEditorDebuggableTransientScriptable.CleanRuntimeDataAfterRun encountered an error: {e.Message}");
-            }
-        }
     }
 }
 #endif

@@ -1,4 +1,5 @@
 #if UNITY_EDITOR
+using System.Collections.Generic;
 using Thisaislan.Scriptables.Editor.Windows.Data.Enums;
 
 namespace Thisaislan.Scriptables.Editor.Windows.Data
@@ -211,8 +212,8 @@ public class {0} : ScriptableRuntime<{0}.{1}>
             }
 
             string[] lines = content.Split('\n');
-            var beforeNamespace = new System.Collections.Generic.List<string>();
-            var insideNamespace = new System.Collections.Generic.List<string>();
+            List<string> beforeNamespace = new List<string>();
+            List<string> insideNamespace = new List<string>();
             bool isUsingBlock = true;
 
             foreach (string line in lines)
@@ -309,7 +310,7 @@ public class {0} : ScriptableRuntime<{0}.{1}>
                     }
                 }
 
-                var list = new System.Collections.Generic.List<string>(contentLines);
+                List<string> list = new List<string>(contentLines);
                 list.Insert(insertAt, menuAttrLine);
                 return string.Join("\n", list);
             }
@@ -325,7 +326,8 @@ public class {0} : ScriptableRuntime<{0}.{1}>
         internal static string RemoveMenuAttribute(string content)
         {
             string[] contentLines = content.Split('\n');
-            var filtered = new System.Collections.Generic.List<string>();
+
+            List<string> filtered = new List<string>();
 
             foreach (string line in contentLines)
             {

@@ -1,5 +1,8 @@
 # Changelog
 
+#### v3.0.1:
+- Fix compile error
+
 #### v3.0.0:
 - **New UI** — intuitive editor interface with custom widgets: `ButtonPalette`, `DisplayDialog`, `LoadingIndicator`, `Pagination`, `SearchBar`, `TooltipHelper`, `PopupWithTooltip`; new tab system with icons; custom styles (`ScriptablesStyles`, `ScriptablesStylesColors`, `ScriptablesStylesIcons`, `ScriptablesStylesTextures`)
 - **Renamed main methods** — `AddObserver` → `Subscribe`, `RemoveObserver` → `Unsubscribe`, `SetValue` → `Set`, `SetWithoutNotify` → `SetSilently`, `Notify` → `Emit`, `ResetData` → `Reset`, `InitializeData` → `Initialize` — consistent, discoverable API across all base classes

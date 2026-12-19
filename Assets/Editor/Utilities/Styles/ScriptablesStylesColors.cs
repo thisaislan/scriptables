@@ -84,7 +84,7 @@ namespace Thisaislan.Scriptables.Editor.Utilities.Styles
         /// <summary>Plain action button color.</summary>
         internal static readonly Color PlainButtonColor = new Color(0.6f, 0.6f, 0.6f);
         /// <summary>Defult line color.</summary>
-        internal static readonly Color DefaultLineColor = Color.gray3;
+        internal static readonly Color DefaultLineColor = new Color(0.3f, 0.3f, 0.3f, 1f);
 
         /// <summary>
         /// Gets the background color for a button based on its visual style.

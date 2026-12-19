@@ -125,7 +125,7 @@ namespace Thisaislan.Scriptables.Editor.Utilities
         private static void Print(LogType logType, string message)
         {
             // Save the current stack trace setting for this log type
-            var stackTraceLogType = Application.GetStackTraceLogType(logType);
+            StackTraceLogType stackTraceLogType = Application.GetStackTraceLogType(logType);
 
             // Temporarily disable stack traces for cleaner output
             Application.SetStackTraceLogType(logType, StackTraceLogType.None);

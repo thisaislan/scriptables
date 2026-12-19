@@ -6,6 +6,7 @@ using Thisaislan.Scriptables.Statics;
 #if UNITY_EDITOR
 using Thisaislan.Scriptables.Editor.Abstracts.Bases;
 using Thisaislan.Scriptables.Editor.Utilities;
+using UnityEditor;
 #endif
 
 namespace Thisaislan.Scriptables.Abstracts
@@ -29,6 +30,19 @@ namespace Thisaislan.Scriptables.Abstracts
 #if UNITY_EDITOR
         private const string EditorDataTooltip = "Default data used when no external source has initialized it.";
         private const string RuntimeDataTooltip = "Data used only in Play Mode within the Unity Editor. Reset when Play Mode ends.";
+
+        /// <summary>
+        /// Add a note to describe this Scriptable's role. Only appears in the Editor.
+        /// </summary>
+        [SerializeField]
+        internal string description = string.Empty;
+
+        /// <summary>
+        /// When enabled, logs major scriptable events such as data changes, emissions (for reactive types), and pinning operations. 
+        /// Useful for monitoring changes and events during development.
+        /// </summary>
+        [SerializeField]
+        internal bool trackActivity = false;
 #endif
 
         [SerializeField]
@@ -86,6 +100,7 @@ namespace Thisaislan.Scriptables.Abstracts
             else
             {
                 this.data = data;
+                EditorUtility.SetDirty(this);
             }
 #else
             this.data = (T)data;
@@ -155,6 +170,8 @@ namespace Thisaislan.Scriptables.Abstracts
             {
                 data = default;
             }
+
+            EditorUtility.SetDirty(this);
         }
 
         /// <summary>

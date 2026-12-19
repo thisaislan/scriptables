@@ -28,6 +28,19 @@ namespace Thisaislan.Scriptables.Abstracts
     {
 #if UNITY_EDITOR
         private const string RuntimeDataTooltip = "Data used only at runtime. It is reset when exiting Play Mode.";
+
+        /// <summary>
+        /// Add a note to describe this Scriptable's role. Only appears in the Editor.
+        /// </summary>
+        [SerializeField]
+        internal string description = string.Empty;
+
+        /// <summary>
+        /// When enabled, logs major scriptable events such as data changes, emissions (for reactive types), and pinning operations. 
+        /// Useful for monitoring changes and events during development.
+        /// </summary>
+        [SerializeField]
+        internal bool trackActivity = false;
 #endif 
         [SerializeField]
 #if UNITY_EDITOR

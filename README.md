@@ -22,7 +22,7 @@
     <a href="https://github.com/thisaislan/scriptables/blob/main/LICENSE.md">
         <img src="https://img.shields.io/badge/License-MIT-brightgreen.svg" alt="License MIT"></a>
     <a href="https://chat.deepseek.com">
-        <img src="https://img.shields.io/badge/%F0%9F%92%AC-DeepSeek%20AI-blue" alt="License MIT"></a>
+        <img src="https://img.shields.io/badge/%F0%9F%92%AC-DeepSeek%20AI-blue" alt="DeepSeek"></a>
 </p>
 
 <h1></h1>

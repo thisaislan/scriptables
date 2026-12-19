@@ -1,12 +1,11 @@
 using System;
 using Thisaislan.Scriptables.Interfaces;
 using Thisaislan.Scriptables.Statics;
+using UnityEngine;
 
 #if UNITY_EDITOR
 using Thisaislan.Scriptables.Editor.Abstracts;
 using Thisaislan.Scriptables.Editor.Utilities;
-#else
-using UnityEngine;
 #endif
 
 namespace Thisaislan.Scriptables.Reactives
@@ -28,6 +27,19 @@ namespace Thisaislan.Scriptables.Reactives
 
 #if UNITY_EDITOR
         private const string NoSubscribersEditorMessage = "No subscribers registered for {0}";
+
+        /// <summary>
+        /// Add a note to describe this Scriptable's role. Only appears in the Editor.
+        /// </summary>
+        [SerializeField]
+        internal string description = string.Empty;
+
+        /// <summary>
+        /// When enabled, logs major scriptable events such as data changes, emissions (for reactive types), and pinning operations. 
+        /// Useful for monitoring changes and events during development.
+        /// </summary>
+        [SerializeField]
+        internal bool trackActivity = false;
 #endif
         private Action callbacks;
 
