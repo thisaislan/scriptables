@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using System;
+using System.Collections.Generic;
 using Thisaislan.Scriptables.Editor.Utilities.DrawHelpers.Enums;
 using Thisaislan.Scriptables.Editor.Utilities.Styles;
 using Thisaislan.Scriptables.Editor.Utilities.Widgets;
@@ -27,8 +28,16 @@ namespace Thisaislan.Scriptables.Editor.Utilities.DrawHelpers
         private const string BridgeRightButtonLabel = "▼";
         private const string BridgeLeftButtonTooltip = "Reset Stored Data";
         private const string BridgeRightButtonTooltip = "Reset Live Data";
+        private const string PreviousDataFieldName = "previousData";
+        private const string PreviousDataLabel = "Previous Data";
+        private const string PreviousDataMessage = " - Editor only";
+        private const string PreviousDataTooltip = "Value sent as previous when emitting the SubscribeChanged and SubscribeBefore subscribers. The current value is the Live Data above. Editor only, not used in builds.";
+
+        private const string ArraySizePropertyPath = "Array.size";
+        private const int PreviousDataIndent = 2;
 
         private static readonly GUIContent dataCustomLabel = new GUIContent(DefaultDataLabel);
+        private static readonly HashSet<string> initializedDataProperties = new HashSet<string>();
 
         /// <summary>
         /// Draws a card for editor (persistent) data using a SerializedProperty.
@@ -162,6 +171,190 @@ namespace Thisaislan.Scriptables.Editor.Utilities.DrawHelpers
         }
 
         /// <summary>
+        /// Draws the editor-only previous data, used as the previous value when emitting by hand.
+        /// The title is the only foldout, closed by default. The data inside is always drawn flat.
+        /// </summary>
+        /// <param name="serializedObject">The SerializedObject containing the previous data property.</param>
+        internal static void DrawPreviousData(SerializedObject serializedObject)
+        {
+            SerializedProperty previousDataProperty = serializedObject.FindProperty(PreviousDataFieldName);
+
+            if (previousDataProperty == null)
+            {
+                DrawDataCardHeader(PreviousDataLabel, previousDataProperty, PreviousDataMessage);
+
+                EditorGUILayout.Space();
+                DrawEditorHelper.DrawMessage(NotSerializedOrUnsupportedMessage);
+
+                return;
+            }
+
+            InitializeExpandedState(previousDataProperty, false);
+
+            string propertyType = TypeNameSimplifier.GetFormattedSerializedPropertyName(previousDataProperty);
+            GUIContent title = new GUIContent(PreviousDataLabel + " " + propertyType, PreviousDataTooltip);
+
+            bool isExpanded = DrawEditorHelper.DrawFoldoutHeaderWithInfo(title, PreviousDataMessage, previousDataProperty.isExpanded);
+
+            previousDataProperty.isExpanded = isExpanded;
+
+            if (isExpanded)
+            {
+                EditorGUI.indentLevel += PreviousDataIndent;
+
+                DrawFlatProperty(previousDataProperty, dataCustomLabel);
+
+                EditorGUI.indentLevel -= PreviousDataIndent;
+            }
+        }
+
+        /// <summary>
+        /// Draws a property and all its children without any foldout.
+        /// </summary>
+        /// <param name="property">The property to draw.</param>
+        /// <param name="label">The label of the property.</param>
+        private static void DrawFlatProperty(SerializedProperty property, GUIContent label)
+        {
+            if (!IsDrawnAsFoldout(property))
+            {
+                EditorGUILayout.PropertyField(property, label, true);
+
+                return;
+            }
+
+            EditorGUILayout.LabelField(label);
+
+            EditorGUI.indentLevel++;
+
+            if (property.isArray)
+            {
+                DrawFlatArrayElements(property);
+            }
+            else
+            {
+                DrawFlatChildren(property);
+            }
+
+            EditorGUI.indentLevel--;
+        }
+
+        private static bool IsDrawnAsFoldout(SerializedProperty property)
+        {
+            bool isCompoundType = property.propertyType == SerializedPropertyType.Generic
+                || property.propertyType == SerializedPropertyType.Vector4
+                || property.propertyType == SerializedPropertyType.Quaternion;
+
+            return isCompoundType && property.hasVisibleChildren;
+        }
+
+        private static void DrawFlatChildren(SerializedProperty property)
+        {
+            SerializedProperty child = property.Copy();
+            SerializedProperty endProperty = property.GetEndProperty();
+
+            bool hasChild = child.NextVisible(true);
+
+            while (hasChild && !SerializedProperty.EqualContents(child, endProperty))
+            {
+                DrawFlatProperty(child.Copy(), new GUIContent(child.displayName, child.tooltip));
+
+                hasChild = child.NextVisible(false);
+            }
+        }
+
+        private static void DrawFlatArrayElements(SerializedProperty property)
+        {
+            EditorGUI.BeginChangeCheck();
+
+            EditorGUILayout.PropertyField(property.FindPropertyRelative(ArraySizePropertyPath));
+
+            if (EditorGUI.EndChangeCheck())
+            {
+                // The number of rows changed, so the layout must be rebuilt before drawing the elements
+                property.serializedObject.ApplyModifiedProperties();
+
+                GUIUtility.ExitGUI();
+            }
+
+            for (int index = 0; index < property.arraySize; index++)
+            {
+                SerializedProperty element = property.GetArrayElementAtIndex(index);
+
+                DrawFlatProperty(element, new GUIContent(element.displayName));
+            }
+        }
+
+        /// <summary>
+        /// Copies the runtime data into the previous data. When multiple objects are selected,
+        /// only the fields that have the same value in all of them are copied.
+        /// </summary>
+        /// <param name="serializedObject">The SerializedObject containing both properties.</param>
+        internal static void CopyRuntimeDataToPreviousData(SerializedObject serializedObject)
+        {
+            SerializedProperty runtimeDataProperty = serializedObject.FindProperty(RuntimeDataFieldName);
+            SerializedProperty previousDataProperty = serializedObject.FindProperty(PreviousDataFieldName);
+
+            if (runtimeDataProperty == null || previousDataProperty == null)
+            {
+                return;
+            }
+
+            CopyUnmixedValues(runtimeDataProperty, previousDataProperty);
+        }
+
+        private static void CopyUnmixedValues(SerializedProperty source, SerializedProperty destination)
+        {
+            if (source.propertyType != SerializedPropertyType.Generic)
+            {
+                if (!source.hasMultipleDifferentValues)
+                {
+                    destination.boxedValue = source.boxedValue;
+                }
+
+                return;
+            }
+
+            if (source.isArray)
+            {
+                CopyUnmixedArray(source, destination);
+
+                return;
+            }
+
+            SerializedProperty sourceChild = source.Copy();
+            SerializedProperty destinationChild = destination.Copy();
+            SerializedProperty sourceEnd = source.GetEndProperty();
+
+            bool hasChild = sourceChild.NextVisible(true);
+
+            destinationChild.NextVisible(true);
+
+            while (hasChild && !SerializedProperty.EqualContents(sourceChild, sourceEnd))
+            {
+                CopyUnmixedValues(sourceChild, destinationChild);
+
+                hasChild = sourceChild.NextVisible(false);
+
+                destinationChild.NextVisible(false);
+            }
+        }
+
+        private static void CopyUnmixedArray(SerializedProperty source, SerializedProperty destination)
+        {
+            if (source.hasMultipleDifferentValues)
+            {
+                return;
+            }
+
+            destination.arraySize = source.arraySize;
+
+            for (int index = 0; index < source.arraySize; index++)
+            {
+                CopyUnmixedValues(source.GetArrayElementAtIndex(index), destination.GetArrayElementAtIndex(index));
+            }
+        }
+
+        /// <summary>
         /// Draws two small buttons horizontally centered.
         /// </summary>
         /// <param name="onLeftClick">Action for left button</param>
@@ -217,13 +410,23 @@ namespace Thisaislan.Scriptables.Editor.Utilities.DrawHelpers
 
         private static void DrawDataProperty(SerializedProperty serializedProperty)
         {
-            serializedProperty.isExpanded = true;
+            InitializeExpandedState(serializedProperty, true);
 
             EditorGUI.indentLevel++;
 
             EditorGUILayout.PropertyField(serializedProperty, dataCustomLabel, true);
 
             EditorGUI.indentLevel--;
+        }
+
+        private static void InitializeExpandedState(SerializedProperty serializedProperty, bool defaultExpanded)
+        {
+            string propertyKey = $"{serializedProperty.serializedObject.targetObject.GetHashCode()}:{serializedProperty.propertyPath}";
+
+            if (initializedDataProperties.Add(propertyKey))
+            {
+                serializedProperty.isExpanded = defaultExpanded;
+            }
         }
 
         private static void DrawDataCardHeader(

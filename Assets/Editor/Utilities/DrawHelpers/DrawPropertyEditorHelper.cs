@@ -43,6 +43,7 @@ namespace Thisaislan.Scriptables.Editor.Utilities.DrawHelpers
         private const string TrackActivityTooltip = " When enabled, logs major scriptable events such as data changes, emissions (for reactive types), and pinning operations.";
 
         private static string editDescriptionBuffer;
+        private static Vector2 descriptionScrollPosition;
 
         /// <summary>
         /// Draws a styled, foldable "Details" card in the Unity Inspector.
@@ -90,6 +91,7 @@ namespace Thisaislan.Scriptables.Editor.Utilities.DrawHelpers
 
             string currentDescription = serializedDescriptionProperty.stringValue;
             string displayText = GetDisplayText(currentDescription);
+            string readOnlyTooltip = GetReadOnlyTooltip(currentDescription);
 
             DrawEditorHelper.BeginVerticalCard();
 
@@ -99,7 +101,7 @@ namespace Thisaislan.Scriptables.Editor.Utilities.DrawHelpers
 
             if (!isMultipleTargets)
             {
-                DrawDescriptionContent(serializedDescriptionProperty, isEditingDescription, displayText, ref isEditingDescription);
+                DrawDescriptionContent(serializedDescriptionProperty, isEditingDescription, displayText, readOnlyTooltip, ref isEditingDescription);
 
                 EditorGUILayout.Space(SmallSpaceSize);
             }
@@ -316,9 +318,18 @@ namespace Thisaislan.Scriptables.Editor.Utilities.DrawHelpers
             return currentDescription;
         }
 
-        private static void DrawDescriptionContent(SerializedProperty property, bool isEditing, string displayText, ref bool isEditingDescription)
+        private static string GetReadOnlyTooltip(string currentDescription)
         {
+            if (string.IsNullOrWhiteSpace(currentDescription))
+            {
+                return DescriptionReadyOnlyTooltip;
+            }
 
+            return currentDescription;
+        }
+
+        private static void DrawDescriptionContent(SerializedProperty property, bool isEditing, string displayText, string readOnlyTooltip, ref bool isEditingDescription)
+        {
             EditorGUILayout.BeginHorizontal();
 
             if (isEditing)
@@ -327,7 +338,7 @@ namespace Thisaislan.Scriptables.Editor.Utilities.DrawHelpers
             }
             else
             {
-                DrawReadOnlyDescription(displayText);
+                DrawReadOnlyDescription(displayText, readOnlyTooltip);
             }
 
             isEditingDescription = DrawDescriptionEditSaveButton(property, isEditingDescription);
@@ -361,15 +372,31 @@ namespace Thisaislan.Scriptables.Editor.Utilities.DrawHelpers
             );
         }
 
-        private static void DrawReadOnlyDescription(string displayText)
+        private static void DrawReadOnlyDescription(string displayText, string tooltipText)
         {
             EditorGUILayout.BeginHorizontal(ScriptablesStyles.DarkHelpBox);
 
-            Rect rect = EditorGUILayout.GetControlRect(GUILayout.Height(FieldDescriptionEditableHeightSize));
-            EditorGUI.LabelField(rect, displayText, ScriptablesStyles.LabelInfoFieldStyle);
-            TooltipHelper.DrawTooltip(rect, DescriptionReadyOnlyTooltip);
+            descriptionScrollPosition = EditorGUILayout.BeginScrollView(
+                descriptionScrollPosition,
+                false,
+                false,
+                GUIStyle.none,
+                GUIStyle.none,
+                GUIStyle.none,
+                GUILayout.Height(FieldDescriptionEditableHeightSize)
+            );
+
+            GUILayout.FlexibleSpace();
+            GUILayout.Label(displayText, ScriptablesStyles.LabelInfoFieldStyle);
+            GUILayout.FlexibleSpace();
+
+            EditorGUILayout.EndScrollView();
 
             EditorGUILayout.EndHorizontal();
+
+            Rect boxRect = GUILayoutUtility.GetLastRect();
+
+            TooltipHelper.DrawTooltip(boxRect, tooltipText);
         }
 
         private static void DrawEditableFieldDescription(SerializedProperty property)
@@ -439,6 +466,7 @@ namespace Thisaislan.Scriptables.Editor.Utilities.DrawHelpers
             }
 
             property.stringValue = trimmed;
+            descriptionScrollPosition = Vector2.zero;
 
             GUI.FocusControl(null);
 

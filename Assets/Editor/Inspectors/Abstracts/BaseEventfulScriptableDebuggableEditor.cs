@@ -25,25 +25,9 @@ namespace Thisaislan.Scriptables.Editor.Inspectors.Abstracts
             bool enabled,
             Func<object> getNotifyData = null)
         {
-            Type type = scriptable.GetType();
             string messageOnNotifyError = string.Format(EmitDataErrorMessage, serializedObject.targetObject.name);
 
-            // Traverse the inheritance chain to find the private "callbacks" field
-            FieldInfo actionField = null;
-
-            while (type != null)
-            {
-                actionField = type.GetField(callbacksFieldName, BindingFlags.Instance | BindingFlags.NonPublic);
-                
-                if (actionField != null)
-                {
-                    break;
-                }
-                
-                type = type.BaseType;
-            }
-
-            Delegate actionDelegate = actionField?.GetValue(scriptable) as Delegate;
+            Delegate actionDelegate = GetCallbacksDelegate(scriptable, callbacksFieldName);
 
             DrawSubscribersListEditorHelper.DrawRuntimeObserversListCard(
                 actionDelegate: actionDelegate,
@@ -52,6 +36,32 @@ namespace Thisaislan.Scriptables.Editor.Inspectors.Abstracts
                 messageOnEmitError: messageOnNotifyError,
                 enabled: enabled,
                 getEmitData: getNotifyData);
+        }
+
+        /// <summary>
+        /// Reads a private delegate field of the scriptable, searching the inheritance chain.
+        /// </summary>
+        /// <param name="scriptable">The scriptable that holds the field</param>
+        /// <param name="fieldName">Name of the private delegate field</param>
+        /// <returns>The delegate stored in the field, or null if it is not set</returns>
+        protected Delegate GetCallbacksDelegate(ScriptableObject scriptable, string fieldName)
+        {
+            Type type = scriptable.GetType();
+            FieldInfo actionField = null;
+
+            while (type != null)
+            {
+                actionField = type.GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic);
+
+                if (actionField != null)
+                {
+                    break;
+                }
+
+                type = type.BaseType;
+            }
+
+            return actionField?.GetValue(scriptable) as Delegate;
         }
 
         /// <summary>

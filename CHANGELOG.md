@@ -1,5 +1,11 @@
 # Changelog
 
+#### v3.2.0:
+ - Add validation in the wizard creation
+ - Enable Enter and Esc buttons for navigation in the wizard
+ - Add IBeforeSubscribable and IChangedSubscribable interfaces
+ - Improve the description field
+
 #### v3.0.1:
 - Fix compile error
 

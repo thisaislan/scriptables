@@ -58,14 +58,15 @@ namespace Thisaislan.Scriptables.Editor.Utilities.Widgets
         /// <param name="action">Callback invoked when button is clicked</param>
         /// <param name="fixedWidth">Optional fixed width for the button</param>
         /// <param name="customHeight">Optional custom height (defaults to 28px)</param>
-        internal static void DrawEmitButton(string label, Action action, float? fixedWidth = null, float? customHeight = null)
+        /// <param name="tooltip">Optional tooltip text shown on hover (defaults to the label)</param>
+        internal static void DrawEmitButton(string label, Action action, float? fixedWidth = null, float? customHeight = null, string tooltip = null)
         {   
             DrawButton(
                     label: label,
                     action: action,
                     buttonIcon: ScriptablesStylesIcons.ButtonIcon.PlayIcon,
                     style: ScriptablesStylesColors.ButtonColorStyle.Growth,
-                    tooltip: label,
+                    tooltip: tooltip ?? label,
                     fixedWidth: fixedWidth,
                     customHeight: customHeight
                 );
@@ -101,15 +102,36 @@ namespace Thisaislan.Scriptables.Editor.Utilities.Widgets
                 );
         }
 
-        internal static void DrawEmitButton(Rect rect, string label, Action action)
+        internal static void DrawEmitButton(Rect rect, string label, Action action, string tooltip = null)
         {
             DrawButton(
                     rect: rect,
                     label: label,
                     action: action,
                     buttonIcon: ScriptablesStylesIcons.ButtonIcon.PlayIcon,
-                    tooltip: label,
+                    tooltip: tooltip ?? label,
                     style: ScriptablesStylesColors.ButtonColorStyle.Growth
+                );
+        }
+
+        /// <summary>
+        /// Draws a copy button using GUILayout with quiet styling.
+        /// </summary>
+        /// <param name="label">Button label text</param>
+        /// <param name="action">Callback invoked when button is clicked</param>
+        /// <param name="tooltip">Optional tooltip text shown on hover (defaults to the label)</param>
+        /// <param name="fixedWidth">Optional fixed width for the button</param>
+        /// <param name="customHeight">Optional custom height (defaults to 28px)</param>
+        internal static void DrawCopyButton(string label, Action action, string tooltip = null, float? fixedWidth = null, float? customHeight = null)
+        {
+            DrawButton(
+                    label: label,
+                    action: action,
+                    buttonIcon: ScriptablesStylesIcons.ButtonIcon.CopyIcon,
+                    style: ScriptablesStylesColors.ButtonColorStyle.Quiet,
+                    tooltip: tooltip ?? label,
+                    fixedWidth: fixedWidth,
+                    customHeight: customHeight
                 );
         }
 

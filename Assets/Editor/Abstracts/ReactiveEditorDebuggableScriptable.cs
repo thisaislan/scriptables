@@ -22,6 +22,26 @@ namespace Thisaislan.Scriptables.Editor.Abstracts
         /// Triggers the event notifying all subscribers with current data.
         /// </summary>
         internal abstract void EmitEditorOnly();
+
+        /// <summary>
+        /// Triggers the changed subscribers using the editor previous data and the current data.
+        /// </summary>
+        internal abstract void EmitChangedEditorOnly();
+
+        /// <summary>
+        /// Triggers the before subscribers using the editor previous data and the current data.
+        /// </summary>
+        internal abstract void EmitBeforeEditorOnly();
+
+        /// <summary>
+        /// Triggers the before, changed and plain subscribers, in the order they run on Set.
+        /// </summary>
+        internal abstract void EmitEverythingEditorOnly();
+
+        /// <summary>
+        /// Gets the editor previous data used when emitting by hand.
+        /// </summary>
+        internal abstract object GetPreviousRuntimeDataEditorOnly();
     }
 }
 #endif

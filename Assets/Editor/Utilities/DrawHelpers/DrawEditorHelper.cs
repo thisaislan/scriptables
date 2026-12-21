@@ -146,25 +146,57 @@ namespace Thisaislan.Scriptables.Editor.Utilities.DrawHelpers
         {
             Rect rect = EditorGUILayout.GetControlRect();
 
-            float spacing = 6f;
-
             TitleContent.text = title;
-            InfoContent.text = info;
 
             float titleWidth = ScriptablesStyles.LabelTitleFieldStyle.CalcSize(TitleContent).x;
+
+            DrawHeaderInfo(rect, titleWidth, info);
+
+            // Title always on top
+            EditorGUI.LabelField(rect, title, ScriptablesStyles.LabelTitleFieldStyle);
+        }
+
+        /// <summary>
+        /// Draws a foldable header row with a title on the left and an informational label on the right.
+        /// </summary>
+        /// <param name="title">The title content displayed on the left side.</param>
+        /// <param name="info">The informational text displayed on the right side.</param>
+        /// <param name="isExpanded">The current foldout state.</param>
+        /// <returns>The updated foldout state.</returns>
+        internal static bool DrawFoldoutHeaderWithInfo(GUIContent title, string info, bool isExpanded)
+        {
+            Rect rect = EditorGUILayout.GetControlRect();
+
+            EditorGUI.indentLevel++;
+
+            float titleWidth = EditorGUI.IndentedRect(rect).x - rect.x + ScriptablesStyles.FoldoutStyle.CalcSize(title).x;
+
+            EditorGUI.indentLevel--;
+
+            DrawHeaderInfo(rect, titleWidth, info);
+
+            EditorGUI.indentLevel++;
+
+            // Title always on top
+            bool updatedIsExpanded = EditorGUI.Foldout(rect, isExpanded, title, true, ScriptablesStyles.FoldoutStyle);
+
+            EditorGUI.indentLevel--;
+
+            return updatedIsExpanded;
+        }
+
+        private static void DrawHeaderInfo(Rect rect, float titleWidth, string info)
+        {
+            float spacing = 6f;
+
+            InfoContent.text = info;
+
             float infoWidth = ScriptablesStyles.LabelInfoFieldStyle.CalcSize(InfoContent).x;
 
             Rect infoRect = new Rect(
                 rect.xMax - infoWidth,
                 rect.y,
                 infoWidth,
-                rect.height
-            );
-
-            Rect titleRect = new Rect(
-                rect.x,
-                rect.y,
-                rect.width,
                 rect.height
             );
 
@@ -188,9 +220,6 @@ namespace Thisaislan.Scriptables.Editor.Utilities.DrawHelpers
             EditorGUI.LabelField(infoRect, info, ScriptablesStyles.LabelInfoFieldStyle);
 
             GUI.color = originalColor;
-
-            // Title always on top
-            EditorGUI.LabelField(titleRect, title, ScriptablesStyles.LabelTitleFieldStyle);
         }
     }
 }

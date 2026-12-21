@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text.RegularExpressions;
 using Thisaislan.Scriptables.Editor.Utilities;
 using Thisaislan.Scriptables.Editor.Utilities.Styles;
 using Thisaislan.Scriptables.Editor.Utilities.Widgets;
@@ -76,7 +77,18 @@ namespace Thisaislan.Scriptables.Editor.Windows
         private const string CreateMenuItemLabel = "Create Menu Item";
         private const string MenuPathFieldLabel = "Menu Path";
         private const string FileNameFieldLabel = "File Name";
-        private const string NameRequiredMessage = "Name is required.";
+        private const string NameRequiredMessage = "Please fix the following issues:";
+        private const string AssetNameRequiredErrorMessage = "Name is required.";
+        private const string NamespaceRequiredErrorMessage = "Namespace is required when Set Namespace is enabled.";
+        private const string FileNameRequiredErrorMessage = "File name is required when Create Menu Item is enabled.";
+        private const string MenuPathRequiredErrorMessage = "Menu path is required when Create Menu Item is enabled.";
+        private const string DataFieldRequiredErrorMessage = "Data field name is required.";
+        private const string InvalidClassNameMessage = "Name must be a valid C# identifier (letters, numbers, and underscores; it cannot start with a number).";
+        private const string InvalidNamespaceMessage = "Namespace must use valid C# identifiers separated by dots.";
+        private const string InvalidFileNameMessage = "File name must be a valid C# identifier.";
+        private const string InvalidDataFieldNameMessage = "Data field name must be a valid C# identifier.";
+        private const string InvalidMenuPathMessage = "Menu path must use non-empty segments separated by '/'.";
+        private const string InvalidTargetFolderMessage = "Select a folder inside the project's Assets folder.";
         private const string AssetsFolderPrefix = "Assets/";
         private const string AssetsFolderPath = "Assets";
         private const string SelectFolderDialogTitle = "Select Folder";
@@ -100,12 +112,31 @@ namespace Thisaislan.Scriptables.Editor.Windows
         private const string DefaultDataFieldEnumValue = "NewState";
         private const string DataConfigurationLabel = "Data Configuration";
         private const string DropdownTooltip = "Select the data type";
+        private const string NewPrefix = "New";
+        private const string StatePrefix = "State";
+        private const string DataPrefix = "Data";
+
+        private static readonly Regex ClassNameRegex = new Regex(
+            @"\A[A-Za-z_][A-Za-z0-9_]*\z",
+            RegexOptions.Compiled
+        );
+
+        private static readonly Regex NamespaceRegex = new Regex(
+            @"\A[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*\z",
+            RegexOptions.Compiled
+        );
+
+        private static readonly Regex CreateAssetMenuPathRegex = new Regex(
+            @"\A[^\s/\r\n](?:[^/\r\n]*[^\s/\r\n])?(?:/[^\s/\r\n](?:[^/\r\n]*[^\s/\r\n])?)*\z",
+            RegexOptions.Compiled
+        );
 
         private static readonly GUIContent DropdownTooltipContent = new GUIContent();
 
         private readonly WizardCategoryDataProvider categoryDataProvider = new WizardCategoryDataProvider();
         private readonly LoadingIndicator loadingIndicator = new LoadingIndicator();
         private readonly List<WizardScriptablesCategory> categories = new List<WizardScriptablesCategory>();
+        private readonly List<string> configurationErrors = new List<string>();
         private int selectedCategoryIndex;
         private int selectedItemIndex = -1;
         private string searchFilter = string.Empty;
@@ -118,7 +149,6 @@ namespace Thisaislan.Scriptables.Editor.Windows
         private List<WizardItemData> displayItems = new List<WizardItemData>();
         private Dictionary<WizardScriptablesCategory, List<WizardItemData>> itemsCache = new Dictionary<WizardScriptablesCategory, List<WizardItemData>>();
         private HashSet<WizardScriptablesCategory> loadingCategories = new HashSet<WizardScriptablesCategory>();
-        private readonly string[] subTypeLabels = { "Type", "Class", "Struct", "Enum" };
         private bool isConfiguring;
         private string targetFolder = AssetsFolderPrefix;
         private bool isCreating;
@@ -169,6 +199,8 @@ namespace Thisaislan.Scriptables.Editor.Windows
 
         private void OnGUI()
         {
+            HandleKeyboardShortcuts();
+
             EditorGUILayout.BeginVertical(GUILayout.ExpandHeight(true));
 
             if (isConfiguring)
@@ -194,6 +226,56 @@ namespace Thisaislan.Scriptables.Editor.Windows
             EditorGUILayout.EndVertical();
 
             UpdateSelectedItem();
+        }
+
+        private void HandleKeyboardShortcuts()
+        {
+            Event currentEvent = Event.current;
+
+            if (currentEvent == null || currentEvent.type != EventType.KeyDown)
+            {
+                return;
+            }
+
+            if (currentEvent.keyCode == KeyCode.Return || currentEvent.keyCode == KeyCode.KeypadEnter)
+            {
+                if (isConfiguring)
+                {
+                    RefreshConfigurationErrors();
+
+                    bool canFinish = !isCreating && configurationErrors.Count == 0;
+                    if (canFinish)
+                    {
+                        currentEvent.Use();
+                        ExecuteCreationAction();
+                    }
+                }
+                else
+                {
+                    bool canGoNext = selectedItemIndex >= 0;
+                    if (canGoNext)
+                    {
+                        currentEvent.Use();
+                        HandleNextAction();
+                    }
+                }
+
+                return;
+            }
+
+            if (currentEvent.keyCode == KeyCode.Escape)
+            {
+                currentEvent.Use();
+
+                if (isConfiguring)
+                {
+                    BackToSelectionAction();
+                }
+                else
+                {
+                    CloseAction();
+                }
+            }
         }
 
         private void UpdateSelectedItem()
@@ -601,6 +683,7 @@ namespace Thisaislan.Scriptables.Editor.Windows
         private void SetNextAction(WizardScriptablesCategory category)
         {
             string newName = categoryDataProvider.GetCategoryNewItemName(category);
+
             if (!string.IsNullOrEmpty(newName))
             {
                 assetName = newName;
@@ -616,6 +699,7 @@ namespace Thisaislan.Scriptables.Editor.Windows
 
         private void EnterSimpleConfig(WizardItemData item)
         {
+            configurationErrors.Clear();
             isConfiguring = true;
             isNewItemConfiguration = false;
             configuringItem = item;
@@ -627,6 +711,7 @@ namespace Thisaislan.Scriptables.Editor.Windows
 
         private void StartNewItemConfig(WizardScriptablesCategory category)
         {
+            configurationErrors.Clear();
             isConfiguring = true;
             isNewItemConfiguration = true;
             configuringItem = displayItems[selectedItemIndex];
@@ -802,6 +887,7 @@ namespace Thisaislan.Scriptables.Editor.Windows
 
         private void DrawConfigurationContent()
         {
+            configurationErrors.Clear();
             WizardScriptablesCategory? category = CurrentCategory;
 
             if (!category.HasValue)
@@ -833,10 +919,10 @@ namespace Thisaislan.Scriptables.Editor.Windows
 
             EditorGUILayout.EndVertical();
 
-            if (string.IsNullOrEmpty(assetName))
-            {
-                GUILayout.Box(NameRequiredMessage, ScriptablesStyles.DarkHelpBox);
-            }
+            AddRequiredConfigurationErrors(category.Value);
+            DrawConfigurationErrors();
+
+            GUILayout.Space(ConfigBetweenBigSectionsSpacing);
 
             EditorGUILayout.EndScrollView();
 
@@ -855,9 +941,7 @@ namespace Thisaislan.Scriptables.Editor.Windows
 
             DrawNameAndFolderFields();
 
-            if (category == WizardScriptablesCategory.Reactive ||
-                category == WizardScriptablesCategory.Settings ||
-                category == WizardScriptablesCategory.Runtime)
+            if (HasDataConfiguration(category))
             {
                 GUILayout.Space(ConfigBetweenBigSectionsSpacing);
                 EditorGUILayout.LabelField(DataConfigurationLabel, ScriptablesStyles.WindowBoldLabelStyle, GUILayout.Width(LabelWidth));
@@ -876,10 +960,11 @@ namespace Thisaislan.Scriptables.Editor.Windows
             DrawMenuItemFields();
         }
 
+
         private void DrawNameAndFolderFields()
         {
             string previousName = assetName;
-            assetName = DrawLabelledTextField(NameFieldLabel, assetName);
+            assetName = DrawLabelledTextField(NameFieldLabel, assetName, ClassNameRegex);
 
             if (assetName != previousName)
             {
@@ -902,7 +987,7 @@ namespace Thisaislan.Scriptables.Editor.Windows
 
             if (hasNamespace)
             {
-                string namespaceValue = DrawLabelledTextField(NamespaceFieldLabel, assetNamespace);
+                string namespaceValue = DrawLabelledTextField(NamespaceFieldLabel, assetNamespace, NamespaceRegex);
                 if (namespaceValue != assetNamespace)
                 {
                     namespaceManuallyEdited = true;
@@ -917,7 +1002,7 @@ namespace Thisaislan.Scriptables.Editor.Windows
 
             if (hasMenuItem)
             {
-                string fileNameValue = DrawLabelledTextField(FileNameFieldLabel, fileName);
+                string fileNameValue = DrawLabelledTextField(FileNameFieldLabel, fileName, ClassNameRegex);
 
                 if (fileNameValue != fileName)
                 {
@@ -925,7 +1010,7 @@ namespace Thisaislan.Scriptables.Editor.Windows
                 }
                 fileName = fileNameValue;
 
-                string menuPathValue = DrawLabelledTextField(MenuPathFieldLabel, menuItem);
+                string menuPathValue = DrawLabelledTextField(MenuPathFieldLabel, menuItem, CreateAssetMenuPathRegex);
                 
                 if (menuPathValue != menuItem)
                 {
@@ -973,7 +1058,7 @@ namespace Thisaislan.Scriptables.Editor.Windows
 
             string previousValue = dataFieldValue;
 
-            dataFieldValue = EditorGUILayout.TextField(dataFieldValue);
+            dataFieldValue = DrawLabelledTextField(string.Empty, dataFieldValue, ClassNameRegex);
 
             if (dataFieldValue != previousValue)
             {
@@ -1001,26 +1086,28 @@ namespace Thisaislan.Scriptables.Editor.Windows
             }
 
             WizardScriptablesCategory? category = CurrentCategory;
+
             if (!category.HasValue)
             {
                 return;
             }
 
             string suffix = category.Value.ToString();
+
             string prefix = assetName.EndsWith(suffix)
                 ? assetName.Substring(0, assetName.Length - suffix.Length)
                 : assetName;
 
             if (string.IsNullOrEmpty(prefix))
             {
-                prefix = "New";
+                prefix = NewPrefix;
             }
 
             dataFieldValue = dataSubType switch
             {
                 0 => DefaultDataFieldTypeValue,
-                3 => prefix + "State",
-                _ => prefix + "Data"
+                3 => prefix + StatePrefix,
+                _ => prefix + DataPrefix
             };
         }
 
@@ -1030,20 +1117,160 @@ namespace Thisaislan.Scriptables.Editor.Windows
             
             GUILayout.Space(ConfigAfterTitleSpacing);
 
-            assetName = DrawLabelledTextField(NameFieldLabel, assetName);
+            assetName = DrawLabelledTextField(NameFieldLabel, assetName, ClassNameRegex);
             
             GUILayout.Space(ConfigBetweenFieldsSpacing);
             
             DrawConfigFolder();
         }
 
-        private string DrawLabelledTextField(string label, string currentValue)
+        private string DrawLabelledTextField(string label, string currentValue, Regex allowedPattern)
         {
-            EditorGUILayout.BeginHorizontal();
-            DrawLabel(label);
-            currentValue = EditorGUILayout.TextField(currentValue);
-            EditorGUILayout.EndHorizontal();
-            return currentValue;
+            string newValue;
+
+            if (string.IsNullOrEmpty(label))
+            {
+                newValue = EditorGUILayout.TextField(currentValue);
+            }
+            else
+            {
+                EditorGUILayout.BeginHorizontal();
+                DrawLabel(label);
+                newValue = EditorGUILayout.TextField(currentValue);
+                EditorGUILayout.EndHorizontal();
+            }
+
+            AddFieldValidationError(label, newValue, allowedPattern);
+            return newValue;
+        }
+
+        private void AddFieldValidationError(string label, string value, Regex allowedPattern)
+        {
+            if (string.IsNullOrEmpty(value) || allowedPattern.IsMatch(value))
+            {
+                return;
+            }
+
+            string validationMessage = GetFieldValidationMessage(label);
+            AddConfigurationError(validationMessage);
+        }
+
+        private string GetFieldValidationMessage(string label)
+        {
+            if (label == NamespaceFieldLabel)
+            {
+                return InvalidNamespaceMessage;
+            }
+
+            if (label == MenuPathFieldLabel)
+            {
+                return InvalidMenuPathMessage;
+            }
+
+            if (label == FileNameFieldLabel)
+            {
+                return InvalidFileNameMessage;
+            }
+
+            if (string.IsNullOrEmpty(label))
+            {
+                return InvalidDataFieldNameMessage;
+            }
+
+            return InvalidClassNameMessage;
+        }
+
+        private void AddConfigurationError(string validationMessage)
+        {
+            if (!configurationErrors.Contains(validationMessage))
+            {
+                configurationErrors.Add(validationMessage);
+            }
+        }
+
+        private void AddRequiredConfigurationErrors(WizardScriptablesCategory category)
+        {
+            if (string.IsNullOrWhiteSpace(assetName))
+            {
+                AddConfigurationError(AssetNameRequiredErrorMessage);
+            }
+
+            if (hasNamespace && string.IsNullOrWhiteSpace(assetNamespace))
+            {
+                AddConfigurationError(NamespaceRequiredErrorMessage);
+            }
+
+            if (hasMenuItem)
+            {
+                if (string.IsNullOrWhiteSpace(fileName))
+                {
+                    AddConfigurationError(FileNameRequiredErrorMessage);
+                }
+
+                if (string.IsNullOrWhiteSpace(menuItem))
+                {
+                    AddConfigurationError(MenuPathRequiredErrorMessage);
+                }
+            }
+
+            if (isNewItemConfiguration && HasDataConfiguration(category) && string.IsNullOrWhiteSpace(dataFieldValue))
+            {
+                AddConfigurationError(DataFieldRequiredErrorMessage);
+            }
+
+            if (!targetFolder.StartsWith(AssetsFolderPrefix, StringComparison.Ordinal))
+            {
+                AddConfigurationError(InvalidTargetFolderMessage);
+            }
+        }
+
+        private void DrawConfigurationErrors()
+        {
+            if (configurationErrors.Count == 0)
+            {
+                return;
+            }
+
+            GUILayout.Space(ConfigBetweenBigSectionsSpacing);
+            string summaryMessage = NameRequiredMessage + "\n- " + string.Join("\n- ", configurationErrors);
+            EditorGUILayout.HelpBox(summaryMessage, MessageType.Warning);
+        }
+
+        private bool HasDataConfiguration(WizardScriptablesCategory category)
+        {
+            return category == WizardScriptablesCategory.Reactive ||
+                category == WizardScriptablesCategory.Settings ||
+                category == WizardScriptablesCategory.Runtime;
+        }
+
+        private void RefreshConfigurationErrors()
+        {
+            configurationErrors.Clear();
+
+            AddFieldValidationError(NameFieldLabel, assetName, ClassNameRegex);
+
+            if (hasNamespace)
+            {
+                AddFieldValidationError(NamespaceFieldLabel, assetNamespace, NamespaceRegex);
+            }
+
+            if (hasMenuItem)
+            {
+                AddFieldValidationError(FileNameFieldLabel, fileName, ClassNameRegex);
+                AddFieldValidationError(MenuPathFieldLabel, menuItem, CreateAssetMenuPathRegex);
+            }
+
+            WizardScriptablesCategory? category = CurrentCategory;
+
+            if (isNewItemConfiguration && category.HasValue && HasDataConfiguration(category.Value))
+            {
+                AddFieldValidationError(string.Empty, dataFieldValue, ClassNameRegex);
+            }
+
+            if (category.HasValue)
+            {
+                AddRequiredConfigurationErrors(category.Value);
+            }
         }
 
         private void DrawLabel(string label)
@@ -1096,39 +1323,16 @@ namespace Thisaislan.Scriptables.Editor.Windows
             EditorGUILayout.EndHorizontal();
         }
 
-        private bool CanFinish()
-        {
-            WizardScriptablesCategory? currentCategory = CurrentCategory;
-
-            return !string.IsNullOrEmpty(assetName) &&
-                targetFolder.StartsWith(AssetsFolderPrefix) &&
-                (!hasNamespace || !string.IsNullOrEmpty(assetNamespace)) &&
-                (!hasMenuItem || !string.IsNullOrEmpty(menuItem)) &&
-                (!hasMenuItem || !string.IsNullOrEmpty(fileName)) &&
-                (!isNewItemConfiguration || IsNewItemDataComplete(currentCategory));
-        }
-
-        private bool IsNewItemDataComplete(WizardScriptablesCategory? currentCategory)
-        {
-            if (!currentCategory.HasValue)
-            {
-                return false;
-            }
-
-            WizardScriptablesCategory cat = currentCategory.Value;
-
-            if (cat == WizardScriptablesCategory.Reactive ||
-                cat == WizardScriptablesCategory.Settings ||
-                cat == WizardScriptablesCategory.Runtime)
-            {
-                return !string.IsNullOrEmpty(dataFieldValue);
-            }
-
-            return true;
-        }
-
         private void ExecuteCreation()
         {
+            RefreshConfigurationErrors();
+
+            if (configurationErrors.Count > 0)
+            {
+                Repaint();
+                return;
+            }
+
             isCreating = true;
             try
             {
@@ -1251,11 +1455,13 @@ namespace Thisaislan.Scriptables.Editor.Windows
         private void BackToSelectionAction()
         {
             GUI.FocusControl(null);
+            configurationErrors.Clear();
             isConfiguring = false;
         }
 
         private void GoBackAndRefresh()
         {
+            configurationErrors.Clear();
             isConfiguring = false;
             PerformRefresh();
         }
@@ -1283,6 +1489,7 @@ namespace Thisaislan.Scriptables.Editor.Windows
         private void CancelCreationAction()
         {
             GUI.FocusControl(null);
+            configurationErrors.Clear();
             isConfiguring = false;
             Close();
         }
@@ -1353,7 +1560,7 @@ namespace Thisaislan.Scriptables.Editor.Windows
                 new ButtonParams
                 {
                     text = FinishButtonText,
-                    enabled = CanFinish() && !isCreating,
+                    enabled = !isCreating && configurationErrors.Count == 0,
                     action = ExecuteCreationAction
                 },
                 new ButtonParams

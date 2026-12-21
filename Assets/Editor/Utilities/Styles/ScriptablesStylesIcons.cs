@@ -62,7 +62,9 @@ namespace Thisaislan.Scriptables.Editor.Utilities.Styles
             /// <summary>Magnifying glass icon - used for search/find actions.</summary>
             SearchIcon,
             /// <summary>Stop icon - used for stop/interrupt actions.</summary>
-            StopIcon
+            StopIcon,
+            /// <summary>Duplicate icon - used for copy actions.</summary>
+            CopyIcon
         }
 
         private const string SmallMainScriptablesIcon = "small_main_scriptables_icon";
@@ -86,6 +88,7 @@ namespace Thisaislan.Scriptables.Editor.Utilities.Styles
         private const string SelectButtonIcon = "d_FilterSelectedOnly";
         private const string SearchButtonIcon = "d_Search Icon";
         private const string StopButtonIcon = "d_StopButton";
+        private const string CopyButtonIcon = "d_TreeEditor.Duplicate";
 
         /// <summary>
         /// Loads an icon by its type, either from Resources/EditorIcons/ or from built-in Unity editor icons.
@@ -120,6 +123,7 @@ namespace Thisaislan.Scriptables.Editor.Utilities.Styles
                 case ButtonIcon.SelectIcon: return SelectButtonIcon;
                 case ButtonIcon.SearchIcon: return SearchButtonIcon;
                 case ButtonIcon.StopIcon: return StopButtonIcon;
+                case ButtonIcon.CopyIcon: return CopyButtonIcon;
                 default: return null;
             }
         }
